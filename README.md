@@ -78,17 +78,19 @@ Deploys are pull-based: GitHub builds, the VPS fetches. GitHub never connects to
 1. Push to `main` triggers `.github/workflows/deploy.yml`, which builds the app and publishes the finished bundle to the `deploy-dist` branch (one commit, force-pushed on every build).
 2. On the VPS, cron runs `scripts/vps-pull-deploy.sh` every 5 minutes. When `deploy-dist` has a build other than the installed one, the script downloads it and swaps it into `/var/www/direct-orders/`. Nothing is built on the VPS.
 
-One-time setup on the VPS, as the user that owns `/var/www/direct-orders`:
+One-time setup on the VPS. Run it as root (the commands use `sudo`): the script is installed in `/usr/local/bin`, logs to `/var/log`, keeps its state in `/var/www/.direct-orders-deploy`, and runs from root's crontab, so it does not depend on who owns the web root. The files it installs are world-readable, which is all nginx needs.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/pete79cy/bloom-direct-orders/main/scripts/vps-pull-deploy.sh -o /usr/local/bin/bdo-pull-deploy && chmod +x /usr/local/bin/bdo-pull-deploy
+sudo curl -fsSL https://raw.githubusercontent.com/pete79cy/bloom-direct-orders/main/scripts/vps-pull-deploy.sh -o /usr/local/bin/bdo-pull-deploy && sudo chmod +x /usr/local/bin/bdo-pull-deploy
 ```
 
 ```sh
-( crontab -l 2>/dev/null | grep -v bdo-pull-deploy; echo '*/5 * * * * /usr/local/bin/bdo-pull-deploy >> /var/log/bdo-pull-deploy.log 2>&1' ) | crontab -
+( sudo crontab -l 2>/dev/null | grep -v bdo-pull-deploy; echo '*/5 * * * * /usr/local/bin/bdo-pull-deploy >> /var/log/bdo-pull-deploy.log 2>&1' ) | sudo crontab -
 ```
 
-To deploy immediately instead of waiting for cron, run `bdo-pull-deploy` by hand. It prints a line only when it installs a build or fails; `/var/log/bdo-pull-deploy.log` keeps the history.
+To run it as an unprivileged user instead, give that user write access to the web root and point the script at paths it owns with `BDO_STATE_DIR` (see the header of the script), and pick a log file it can write.
+
+To deploy immediately instead of waiting for cron, run `sudo bdo-pull-deploy` by hand. It prints a line only when it installs a build or fails; `/var/log/bdo-pull-deploy.log` keeps the history.
 
 To see what is live, open `https://orders.smartquotations.eu/version.txt`: the first line is the `main` commit the build came from, the second the build time.
 

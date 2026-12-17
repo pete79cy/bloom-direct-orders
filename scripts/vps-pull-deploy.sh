@@ -7,11 +7,15 @@
 # one installed, it downloads that build and swaps it into the web root.
 # Nothing is built here, and GitHub needs no SSH access to the server.
 #
-# Install once (as the user that owns the web root), then let cron run it:
+# Install once as root, then let root's cron run it (the default paths —
+# /usr/local/bin, /var/log, /var/www/.direct-orders-deploy — are root's):
 #
-#   curl -fsSL https://raw.githubusercontent.com/pete79cy/bloom-direct-orders/main/scripts/vps-pull-deploy.sh \
-#     -o /usr/local/bin/bdo-pull-deploy && chmod +x /usr/local/bin/bdo-pull-deploy
+#   sudo curl -fsSL https://raw.githubusercontent.com/pete79cy/bloom-direct-orders/main/scripts/vps-pull-deploy.sh \
+#     -o /usr/local/bin/bdo-pull-deploy && sudo chmod +x /usr/local/bin/bdo-pull-deploy
 #   */5 * * * * /usr/local/bin/bdo-pull-deploy >> /var/log/bdo-pull-deploy.log 2>&1
+#
+# An unprivileged user works too, given write access to the web root, a
+# BDO_STATE_DIR it owns and a log file it can write.
 #
 # Run it by hand at any time to deploy immediately. It prints nothing when
 # the installed build is already current, so the cron log stays short.
@@ -34,7 +38,9 @@ log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 fail() { log "ERROR: $*" >&2; exit 1; }
 
 [ -d "$TARGET" ] || fail "web root $TARGET does not exist"
-mkdir -p "$STATE_DIR"
+[ -w "$TARGET" ] || fail "no write access to $TARGET — run as root or as its owner"
+mkdir -p "$STATE_DIR" 2>/dev/null \
+  || fail "cannot create $STATE_DIR — run as root, or set BDO_STATE_DIR to a directory you own"
 
 # One run at a time: a slow download must not overlap the next cron tick.
 exec 9>"$STATE_DIR/lock"
