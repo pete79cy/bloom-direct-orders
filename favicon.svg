@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="212 198 600 600">
+  <!-- Mark from design/icon-master.png (1024 grid), background dropped so it reads at tab size. -->
+  <rect x="242" y="258" width="470" height="528" rx="62" fill="#6b8e5c"/>
+  <rect x="308" y="210" width="474" height="552" rx="62" fill="#2f4f44"/>
+  <path d="M455 543 C440 385 560 262 733 272 C722 442 620 562 455 543 Z" fill="#b4c6a5"/>
+  <path d="M424 586 C478 472 540 420 624 352" fill="none" stroke="#f2ebdb" stroke-width="26" stroke-linecap="round"/>
+  <rect x="419" y="608" width="241" height="32" rx="16" fill="#f2ebdb"/>
+  <rect x="419" y="673" width="160" height="32" rx="16" fill="#f2ebdb"/>
+</svg>
