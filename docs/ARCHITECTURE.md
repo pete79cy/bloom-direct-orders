@@ -595,21 +595,34 @@ npm run build
 
 ### Continuous deploy
 
+Pull-based: GitHub builds, the VPS fetches. GitHub never connects to the
+VPS, so there is no SSH key to keep valid.
+
 `.github/workflows/deploy.yml` runs on every push to `main`:
 
 1. Checkout + Node 20 + `npm ci`
 2. `npm run build` with `VITE_API_BASE_URL=https://smartquotations.eu`
    and `VITE_SENTRY_DSN` from secrets.
-3. `rsync -avzr --delete dist/ → SSH_USER@SSH_HOST:/var/www/direct-orders/`
+3. Writes `dist/version.txt` (source commit, build time) and force-pushes
+   `dist/` as the single commit of the `deploy-dist` branch.
 
-Required GitHub secrets: `SSH_HOST`, `SSH_USER`, `SSH_KEY`, `SENTRY_DSN`.
+On the VPS, cron runs `scripts/vps-pull-deploy.sh` every 5 minutes:
 
-> **Known cosmetic issue:** the rsync action sometimes reports
-> `link_stat "/github/workspace/***@" failed: No such file or directory`
-> (a spurious "extra source path" parse) and marks the job as failed,
-> *despite successfully uploading every file*. Verify the live site
-> serves the new bundle hash before treating a red Actions run as a
-> deploy failure.
+1. `git ls-remote` for the current `deploy-dist` commit; exit silently if
+   it is the installed one.
+2. Download that commit's tarball, unpack to a staging dir, refuse it if
+   `index.html` or `assets/` is missing.
+3. Copy the new files into `/var/www/direct-orders/` (`index.html` last),
+   then remove files the new build no longer has. Top-level dot-entries
+   in the web root are left alone.
+
+Install steps are in `README.md` §Automated deploys. `/version.txt` on the
+live site shows which `main` commit is deployed.
+
+> **History:** deploys used to be pushed from the runner (rsync, then
+> `tar | ssh`). That path failed intermittently on the runner → VPS
+> connection and stopped for good when the VPS no longer accepted the
+> repo's `SSH_KEY` secret. The `SSH_*` secrets are no longer read.
 
 ### nginx
 

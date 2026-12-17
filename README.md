@@ -73,9 +73,26 @@ DNS: add an A record `orders.smartquotations.eu` → VPS IP.
 
 ### Automated deploys
 
-Push to `main` triggers `.github/workflows/deploy.yml` which builds and rsyncs `dist/` to `/var/www/direct-orders/` on the VPS.
+Deploys are pull-based: GitHub builds, the VPS fetches. GitHub never connects to the VPS.
 
-Required GitHub secrets: `SSH_HOST`, `SSH_USER`, `SSH_KEY`, `SENTRY_DSN`.
+1. Push to `main` triggers `.github/workflows/deploy.yml`, which builds the app and publishes the finished bundle to the `deploy-dist` branch (one commit, force-pushed on every build).
+2. On the VPS, cron runs `scripts/vps-pull-deploy.sh` every 5 minutes. When `deploy-dist` has a build other than the installed one, the script downloads it and swaps it into `/var/www/direct-orders/`. Nothing is built on the VPS.
+
+One-time setup on the VPS, as the user that owns `/var/www/direct-orders`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/pete79cy/bloom-direct-orders/main/scripts/vps-pull-deploy.sh -o /usr/local/bin/bdo-pull-deploy && chmod +x /usr/local/bin/bdo-pull-deploy
+```
+
+```sh
+( crontab -l 2>/dev/null | grep -v bdo-pull-deploy; echo '*/5 * * * * /usr/local/bin/bdo-pull-deploy >> /var/log/bdo-pull-deploy.log 2>&1' ) | crontab -
+```
+
+To deploy immediately instead of waiting for cron, run `bdo-pull-deploy` by hand. It prints a line only when it installs a build or fails; `/var/log/bdo-pull-deploy.log` keeps the history.
+
+To see what is live, open `https://orders.smartquotations.eu/version.txt`: the first line is the `main` commit the build came from, the second the build time.
+
+Required GitHub secret: `SENTRY_DSN` (optional). The `SSH_HOST`, `SSH_USER` and `SSH_KEY` secrets of the earlier push-based deploy are no longer used.
 
 ## Icons
 
