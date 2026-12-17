@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
@@ -139,14 +139,24 @@ export default function NewOrderWizard({ mode = 'order' }: { mode?: WizardMode }
     [supplierProducts, supplierPrices],
   );
 
-  // Duplicate-mode bootstrap: jump straight to Step 2 (Στοιχεία) since the
+  // Duplicate-mode bootstrap: jump straight to Step 2 (Στοιχεία) when the
   // customer is preset, and surface a toast so the user knows this is a
   // duplicated draft. The dependency on `duplicate` runs this once on mount.
   useEffect(() => {
     if (duplicate) {
-      setStep(1);
       const n = duplicate.lines.length;
       const from = duplicate.fromQuoteNumber ?? duplicate.fromOrderNumber;
+      if (!duplicate.customer) {
+        // Seeded lines without a customer («Νέα παραγγελία με αυτό» on the
+        // new-product page): the sequence still starts at Step 1. Skipping
+        // it left steps 3 and 4 with no customer to read, which crashed.
+        toast.success(isQuote ? 'Νέα προσφορά · διάλεξε πελάτη' : 'Νέα παραγγελία · διάλεξε πελάτη', {
+          description: n === 1 ? 'Το προϊόν είναι ήδη στις γραμμές.' : `${n} γραμμές είναι ήδη έτοιμες.`,
+        });
+        navigate(location.pathname, { replace: true, state: {} });
+        return;
+      }
+      setStep(1);
       toast.success(
         from
           ? `${isQuote ? 'Αντίγραφο' : 'Επανάληψη'} ${from} · ${n} γραμμές`
@@ -611,6 +621,10 @@ function Step2QuoteDetails({
 
 /* ---------- Step 3 — Lines ---------- */
 
+/** Step-3 footer height before it is measured (add button + two VAT rows +
+ *  total + continue). Only used for the first paint and in tests. */
+const FOOTER_FALLBACK_HEIGHT = 280;
+
 interface Step3Props {
   customer: Customer;
   plants: Plant[];
@@ -636,6 +650,25 @@ function Step3Lines({
   // FreeTextLineSheet open state. Triggered by tapping "+ Νέο φυτό εκτός
   // καταλόγου" at the bottom of sparse search results.
   const [freeTextOpen, setFreeTextOpen] = useState(false);
+
+  // The fixed footer changes height with the totals (none / one / two VAT
+  // rows), so the list's bottom padding follows its measured height —
+  // otherwise the last line card ends up hidden behind it.
+  const footerRef = useRef<HTMLDivElement | null>(null);
+  const [footerHeight, setFooterHeight] = useState(FOOTER_FALLBACK_HEIGHT);
+  useLayoutEffect(() => {
+    const el = footerRef.current;
+    if (!el) return;
+    const measure = () => {
+      const h = el.offsetHeight;
+      if (h > 0) setFooterHeight(h);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // When the user opens the plant-search sheet, invalidate the cached
   // catalog so a freshly-created plant/variant in the bloom-crm desktop
@@ -795,7 +828,7 @@ function Step3Lines({
   }
 
   return (
-    <div className="px-4 mt-3 pb-44">
+    <div className="px-4 mt-3" style={{ paddingBottom: footerHeight + 16 }}>
       {/* Customer + delivery context chip */}
       <div
         style={{
@@ -817,7 +850,7 @@ function Step3Lines({
             className="font-mono-meta"
             style={{ fontSize: 10, color: 'var(--ink-500)', marginTop: 2, letterSpacing: '0.06em', textTransform: 'uppercase' }}
           >
-            ΠΑΡΑΓΓΕΛΙΑ ΑΠΕΥΘΕΙΑΣ
+            {mode === 'quote' ? 'ΠΡΟΣΦΟΡΑ' : 'ΠΑΡΑΓΓΕΛΙΑ ΑΠΕΥΘΕΙΑΣ'}
           </p>
         </div>
       </div>
@@ -888,21 +921,27 @@ function Step3Lines({
         </div>
       )}
 
-      <div className="fixed bottom-[145px] inset-x-5 z-20">
+      {/* One fixed footer: add button → totals → continue. The add button
+          used to float on its own at a hard-coded 145px above the bottom,
+          which only cleared the footer while it was empty — once a line
+          existed the totals made the footer taller and the button covered
+          the subtotal / VAT rows. Stacked in one container they can't
+          overlap, whatever the number of VAT rows. */}
+      <div
+        ref={footerRef}
+        data-testid="step3-footer"
+        className="fixed bottom-0 inset-x-0 pb-safe z-10"
+        style={{ background: '#fff', borderTop: '1px solid rgba(63,75,70,0.10)', padding: '12px 20px 16px' }}
+      >
         <button
           type="button"
           onClick={() => setSheetOpen(true)}
           className="btn-secondary ios-tap"
+          style={{ marginBottom: 12 }}
         >
           <Plus className="w-4 h-4" strokeWidth={1.75} color="var(--sage-700)" />
           Προσθήκη φυτού
         </button>
-      </div>
-
-      <div
-        className="fixed bottom-0 inset-x-0 pb-safe z-10"
-        style={{ background: '#fff', borderTop: '1px solid rgba(63,75,70,0.10)', padding: '14px 20px 16px' }}
-      >
         {totalsBreakdown.length > 0 && (
           <div style={{ marginBottom: 10 }}>
             {/* Subtotal */}
