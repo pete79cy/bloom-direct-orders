@@ -69,8 +69,9 @@ describe('NewOrderWizard', () => {
 
   // The add button used to float at a fixed offset above a footer whose
   // height grows with the totals, so it covered the subtotal / VAT rows as
-  // soon as a line existed. It now sits inside the footer itself.
-  it('keeps «Προσθήκη φυτού» inside the step-3 footer, above the totals', async () => {
+  // soon as a line existed. It now sits inside the footer itself, side by
+  // side with «Συνέχεια» under the totals.
+  it('puts «Προσθήκη φυτού» and «Συνέχεια» in one row of the step-3 footer, under the totals', async () => {
     renderWizard('order', { customer: CUSTOMER, lines: [SEED_LINE] });
     fireEvent.click(await screen.findByRole('button', { name: 'Συνέχεια' }));
 
@@ -78,9 +79,12 @@ describe('NewOrderWizard', () => {
     const add = within(footer).getByRole('button', { name: /Προσθήκη φυτού/ });
     const subtotal = within(footer).getByText('Υποσύνολο');
     const next = within(footer).getByRole('button', { name: 'Συνέχεια' });
-    // Document order: add button → totals → continue.
-    expect(add.compareDocumentPosition(subtotal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(subtotal.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // One row: both buttons share a parent, add first, continue second.
+    expect(add.parentElement).toBe(next.parentElement);
+    expect(add.parentElement).toHaveStyle({ display: 'flex' });
+    expect(add.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Totals come before the button row.
+    expect(subtotal.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('labels the step-3 context chip by document type', async () => {

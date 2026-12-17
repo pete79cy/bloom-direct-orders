@@ -621,9 +621,9 @@ function Step2QuoteDetails({
 
 /* ---------- Step 3 — Lines ---------- */
 
-/** Step-3 footer height before it is measured (add button + two VAT rows +
- *  total + continue). Only used for the first paint and in tests. */
-const FOOTER_FALLBACK_HEIGHT = 280;
+/** Step-3 footer height before it is measured (two VAT rows + total + the
+ *  button row). Only used for the first paint and in tests. */
+const FOOTER_FALLBACK_HEIGHT = 210;
 
 interface Step3Props {
   customer: Customer;
@@ -921,27 +921,20 @@ function Step3Lines({
         </div>
       )}
 
-      {/* One fixed footer: add button → totals → continue. The add button
-          used to float on its own at a hard-coded 145px above the bottom,
-          which only cleared the footer while it was empty — once a line
-          existed the totals made the footer taller and the button covered
-          the subtotal / VAT rows. Stacked in one container they can't
-          overlap, whatever the number of VAT rows. */}
+      {/* One fixed footer: totals on top, then «Προσθήκη φυτού» and
+          «Συνέχεια» side by side. The add button used to float on its own
+          at a hard-coded 145px above the bottom, which only cleared the
+          footer while it was empty — once a line existed the totals made
+          the footer taller and the button covered the subtotal / VAT rows.
+          Inside the footer's own flow it can't overlap them, whatever the
+          number of VAT rows; sharing a row with «Συνέχεια» keeps the footer
+          short so more of the line list stays visible. */}
       <div
         ref={footerRef}
         data-testid="step3-footer"
         className="fixed bottom-0 inset-x-0 pb-safe z-10"
-        style={{ background: '#fff', borderTop: '1px solid rgba(63,75,70,0.10)', padding: '12px 20px 16px' }}
+        style={{ background: '#fff', borderTop: '1px solid rgba(63,75,70,0.10)', padding: '14px 20px 16px' }}
       >
-        <button
-          type="button"
-          onClick={() => setSheetOpen(true)}
-          className="btn-secondary ios-tap"
-          style={{ marginBottom: 12 }}
-        >
-          <Plus className="w-4 h-4" strokeWidth={1.75} color="var(--sage-700)" />
-          Προσθήκη φυτού
-        </button>
         {totalsBreakdown.length > 0 && (
           <div style={{ marginBottom: 10 }}>
             {/* Subtotal */}
@@ -974,15 +967,26 @@ function Step3Lines({
             </div>
           </div>
         )}
-        <button
-          type="button"
-          disabled={lines.length === 0}
-          onClick={onContinue}
-          className="btn-primary ios-tap"
-          style={{ height: 48 }}
-        >
-          Συνέχεια
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            className="btn-secondary ios-tap"
+            style={{ flex: 1.35, minWidth: 0, whiteSpace: 'nowrap' }}
+          >
+            <Plus className="w-4 h-4" strokeWidth={1.75} color="var(--sage-700)" style={{ flexShrink: 0 }} />
+            Προσθήκη φυτού
+          </button>
+          <button
+            type="button"
+            disabled={lines.length === 0}
+            onClick={onContinue}
+            className="btn-primary ios-tap"
+            style={{ flex: 1, minWidth: 0, height: 48 }}
+          >
+            Συνέχεια
+          </button>
+        </div>
       </div>
 
       <FullScreenSheet open={sheetOpen} onClose={() => { setSheetOpen(false); setQuery(''); }}>
